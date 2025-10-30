@@ -1,0 +1,100 @@
+import yfinance as yf
+import pandas as pd
+import numpy as np
+
+# ===== 工具函数 =====
+def ema(series, span):
+    return series.ewm(span=span, adjust=False).mean()
+
+def cci(high, low, close, n=100):
+    tp = (high + low + close) / 3
+    ma = tp.rolling(n).mean()
+    md = (tp - ma).abs().rolling(n).mean()
+    return (tp - ma) / (0.015 * md)
+
+# ===== 策略信号函数 =====
+def generate_signals(df):
+    df['ema144'] = ema(df['Close'], 144)
+    df['ema169'] = ema(df['Close'], 169)
+    df['ema288'] = ema(df['Close'], 288)
+    df['ema338'] = ema(df['Close'], 338)
+    df['cci100'] = cci(df['High'], df['Low'], df['Close'], 100)
+
+    # 信号条件
+    df['ema_long'] = (df['ema144'] > df['ema169']) & (df['ema169'] > df['ema288']) & (df['ema288'] > df['ema338'])
+    df['signal'] = (df['ema_long']) & (df['Close'] < df['ema338']) & (df['cci100'] < -100)
+
+    return df
+
+# ===== 多资产轮动函数 =====
+def cross_asset_rotation(tickers, start="2015-01-01", end=None, freq="W"):
+    results = {}
+
+    for ticker in tickers:
+        data = yf.download(ticker, start=start, end=end)
+        if data.empty:
+            continue
+        df = generate_signals(data)
+        df = df.resample(freq).last()  # 取周级别信号（W）或日级别（D）
+        df['ticker'] = ticker
+        results[ticker] = df
+
+    # 合并为一个大表
+    combined = pd.concat(results.values(), axis=0)
+    combined = combined.reset_index().rename(columns={'Date': 'date'})
+    return combined
+
+# ===== 仓位推荐函数 =====
+def portfolio_recommendation(df, lookback=20):
+    """
+    对满足信号的资产，根据过去 lookback 天涨幅排序，推荐仓位
+    """
+    recs = []
+    for d, group in df.groupby('date'):
+        signals = group[group['signal']]
+        if len(signals) == 0:
+            continue
+        # 计算近 lookback 日涨幅
+        perf = []
+        for _, row in signals.iterrows():
+            sub = df[df['ticker'] == row['ticker']]
+            hist = sub[sub['date'] <= d].tail(lookback)
+            if len(hist) >= 2:
+                ret = hist['Close'].iloc[-1] / hist['Close'].iloc[0] - 1
+                perf.append((row['ticker'], ret))
+        if not perf:
+            continue
+        perf_df = pd.DataFrame(perf, columns=['ticker', 'recent_return'])
+        perf_df['weight'] = perf_df['recent_return'] / perf_df['recent_return'].sum()
+        perf_df['date'] = d
+        recs.append(perf_df)
+    if recs:
+        return pd.concat(recs)
+    else:
+        return pd.DataFrame(columns=['ticker', 'recent_return', 'weight', 'date'])
+
+# ===== 示例运行 =====
+if __name__ == "__main__":
+    # 全球多资产ETF/指数
+    tickers = [
+        "^GSPC",   # 标普500
+        "000300.SS", # 沪深300
+        "HSI",     # 恒生指数
+        "GLD",     # 黄金ETF
+        "USO",     # 原油ETF
+        "BTC-USD", # 比特币
+        "ETH-USD"  # 以太坊
+    ]
+
+    combined = cross_asset_rotation(tickers, start="2020-01-01", freq="W")
+    recs = portfolio_recommendation(combined, lookback=20)
+
+    print("===== 轮动信号表 =====")
+    print(combined.tail(20))
+
+    print("\n===== 仓位推荐表 =====")
+    print(recs.tail(10))
+
+    # 保存
+    combined.to_csv("cross_asset_signals.csv", index=False)
+    recs.to_csv("cross_asset_recommendations.csv", index=False)
