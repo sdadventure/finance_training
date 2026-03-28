@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>期权交易账户记录面板</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>期权交易账户记录面板</h1>
+    <p>支持 Excel (xlsx) 上传与手动录入，自动绘制账户净值、基准指数和朋友资金净值。</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1) 上传 xlsx</h2>
+      <p class="hint">Excel 表头建议使用下列任意名称（中英文都可，顺序不限）。</p>
+      <ul class="hint">
+        <li>日期 / date</li>
+        <li>总资产 / total_assets</li>
+        <li>份额 / shares</li>
+        <li>上证50指数收盘价 / sse50_close</li>
+        <li>沪深300指数收盘价 / csi300_close</li>
+        <li>中证500指数收盘价 / csi500_close</li>
+        <li>创业板指数收盘价 / chinext_close</li>
+        <li>账户净值 / account_nav</li>
+        <li>金额收益 / amount_pnl</li>
+        <li>朋友1盈亏 / friend1_pnl</li>
+        <li>朋友2盈亏 / friend2_pnl</li>
+      </ul>
+      <input id="xlsxInput" type="file" accept=".xlsx" />
+      <div class="actions">
+        <button id="replaceBtn">上传并覆盖当前数据</button>
+        <button id="appendBtn">上传并追加到当前数据</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2) 手动输入</h2>
+      <form id="entryForm">
+        <div class="grid">
+          <label>日期<input name="date" type="date" required /></label>
+          <label>总资产<input name="total_assets" type="number" step="0.0001" required /></label>
+          <label>份额<input name="shares" type="number" step="0.0001" required /></label>
+          <label>上证50收盘价<input name="sse50_close" type="number" step="0.0001" required /></label>
+          <label>沪深300收盘价<input name="csi300_close" type="number" step="0.0001" required /></label>
+          <label>中证500收盘价<input name="csi500_close" type="number" step="0.0001" required /></label>
+          <label>创业板收盘价<input name="chinext_close" type="number" step="0.0001" required /></label>
+          <label>账户净值（可留空自动算）<input name="account_nav" type="number" step="0.0001" /></label>
+          <label>金额收益<input name="amount_pnl" type="number" step="0.0001" required /></label>
+          <label>朋友1盈亏<input name="friend1_pnl" type="number" step="0.0001" required /></label>
+          <label>朋友2盈亏<input name="friend2_pnl" type="number" step="0.0001" required /></label>
+        </div>
+        <div class="actions">
+          <button type="submit">添加记录</button>
+          <button type="button" id="clearAllBtn" class="danger">清空所有数据</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>3) 净值参数</h2>
+      <div class="grid short">
+        <label>朋友1初始资金<input id="friend1Capital" type="number" step="0.01" value="100000" /></label>
+        <label>朋友2初始资金<input id="friend2Capital" type="number" step="0.01" value="100000" /></label>
+      </div>
+      <p class="hint">朋友净值 = (初始资金 + 累计盈亏) / 初始资金</p>
+    </section>
+
+    <section class="card">
+      <h2>4) 数据预览</h2>
+      <div class="table-wrap">
+        <table id="dataTable">
+          <thead>
+            <tr>
+              <th>日期</th><th>总资产</th><th>份额</th><th>上证50</th><th>沪深300</th><th>中证500</th><th>创业板</th>
+              <th>账户净值</th><th>金额收益</th><th>朋友1盈亏</th><th>朋友2盈亏</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>5) 图表</h2>
+      <canvas id="accountChart" height="110"></canvas>
+      <canvas id="benchmarkChart" height="110"></canvas>
+      <canvas id="friendChart" height="110"></canvas>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
